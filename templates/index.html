@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jira Sprint Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        *{font-family:'Inter',system-ui,sans-serif}
+        body{background:#f8fafc}
+        .nav-btn{padding:8px 20px;border-radius:8px;font-size:13px;font-weight:600;transition:all .2s}
+        .nav-active{background:#f97316;color:#fff;box-shadow:0 2px 8px rgba(249,115,22,.3)}
+        .nav-idle{background:transparent;color:rgba(255,255,255,.8)}
+        .nav-idle:hover{background:rgba(255,255,255,.2);color:#fff}
+        .kpi{background:#fff;border-radius:14px;padding:20px;text-align:center;border:1px solid #e2e8f0;transition:box-shadow .2s}
+        .kpi:hover{box-shadow:0 4px 20px rgba(0,0,0,.06)}
+        .kpi-val{font-size:32px;font-weight:800;line-height:1}
+        .kpi-label{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:#94a3b8;margin-top:6px}
+        .card{background:#fff;border-radius:14px;border:1px solid #e2e8f0;overflow:hidden}
+        .card-head{padding:16px 20px;border-bottom:1px solid #f1f5f9;display:flex;align-items:center;justify-content:space-between}
+        .card-head h3{font-size:14px;font-weight:700;color:#1e293b;text-transform:uppercase;letter-spacing:.4px}
+        .badge{display:inline-flex;align-items:center;padding:3px 10px;border-radius:6px;font-size:11px;font-weight:700}
+        .b-new{background:#f1f5f9;color:#475569}
+        .b-prog{background:#dbeafe;color:#1d4ed8}
+        .b-done{background:#dcfce7;color:#15803d}
+        .b-block{background:#fee2e2;color:#dc2626}
+        .b-deploy{background:#e0e7ff;color:#4338ca}
+        .b-reject{background:#fef3c7;color:#92400e}
+        .pri-highest,.pri-high{color:#dc2626;font-weight:700}
+        .pri-medium{color:#d97706;font-weight:600}
+        .pri-low,.pri-lowest{color:#059669;font-weight:600}
+        .bar{height:10px;border-radius:5px;transition:width .6s ease}
+        .spinner{border:3px solid #e2e8f0;border-top:3px solid #f97316;border-radius:50%;width:18px;height:18px;animation:spin .6s linear infinite;display:inline-block;vertical-align:middle}
+        @keyframes spin{to{transform:rotate(360deg)}}
+        .toast{position:fixed;top:20px;right:20px;padding:14px 24px;border-radius:12px;color:#fff;font-size:13px;font-weight:600;z-index:9999;box-shadow:0 8px 24px rgba(0,0,0,.12);transition:all .3s}
+        .toast-ok{background:#059669}.toast-err{background:#dc2626}.toast-hide{opacity:0;transform:translateY(-10px)}
+        .tbl{width:100%;font-size:13px;border-collapse:separate;border-spacing:0}
+        .tbl th{padding:10px 14px;text-align:left;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#64748b;background:#f8fafc;border-bottom:2px solid #e2e8f0}
+        .tbl td{padding:10px 14px;border-bottom:1px solid #f1f5f9}
+        .tbl tr:hover td{background:#f8fafc}
+        .tbl a{color:#1d4ed8;font-weight:600;text-decoration:none}
+        .tbl a:hover{text-decoration:underline}
+        .search-box{border:1px solid #e2e8f0;border-radius:10px;padding:10px 14px;font-size:13px;width:100%;transition:border .2s}
+        .search-box:focus{outline:none;border-color:#3b82f6;box-shadow:0 0 0 3px rgba(59,130,246,.1)}
+        .btn{padding:10px 22px;border-radius:10px;font-size:13px;font-weight:700;transition:all .15s;cursor:pointer;border:none}
+        .btn-primary{background:#f97316;color:#fff}.btn-primary:hover{background:#ea580c;box-shadow:0 2px 10px rgba(249,115,22,.3)}
+        .btn-purple{background:#7c3aed;color:#fff}.btn-purple:hover{background:#6d28d9}
+        .btn-green{background:#059669;color:#fff}.btn-green:hover{background:#047857}
+        .btn-outline{background:#fff;color:#1e293b;border:1px solid #e2e8f0}.btn-outline:hover{background:#f8fafc;border-color:#cbd5e1}
+        .btn:disabled{opacity:.5;cursor:not-allowed}
+        .risk-high{background:linear-gradient(135deg,#fee2e2,#fecaca);border-left:4px solid #dc2626}
+        .risk-medium{background:linear-gradient(135deg,#fef3c7,#fde68a);border-left:4px solid #d97706}
+        .risk-low{background:linear-gradient(135deg,#dcfce7,#bbf7d0);border-left:4px solid #059669}
+    </style>
+</head>
+<body>
+
+<!-- ══════════ HEADER ══════════ -->
+<header class="sticky top-0 z-50" style="background:#f97316;border-bottom:3px solid #ea580c">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+            <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/4/43/Enphase_Energy_logo.svg/200px-Enphase_Energy_logo.svg.png" alt="Enphase" style="height:32px;filter:brightness(0) invert(1)">
+            <div>
+                <h1 class="text-lg font-bold text-white" id="appTitle">Sprint Dashboard</h1>
+                <p class="text-xs text-orange-100" id="headerSub">Daily Ticket Status Report</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-3">
+            <div class="flex items-center gap-2">
+                <label for="projectSelect" class="text-xs font-semibold text-orange-100 whitespace-nowrap">Project:</label>
+                <select id="projectSelect" onchange="onProjectChange()" class="border border-gray-200 rounded-lg px-3 py-1.5 text-sm font-semibold text-gray-800 bg-white focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-200 cursor-pointer" style="min-width:140px">
+                    <option value="">Loading...</option>
+                </select>
+            </div>
+            <div class="flex items-center gap-2">
+                <label for="sprintSelect" class="text-xs font-semibold text-orange-100 whitespace-nowrap">Sprint:</label>
+                <select id="sprintSelect" onchange="onSprintChange()" class="border border-gray-200 rounded-lg px-3 py-1.5 text-sm font-semibold text-gray-800 bg-white focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-200 cursor-pointer" style="min-width:180px">
+                    <option value="">Loading...</option>
+                </select>
+            </div>
+            <div class="flex items-center gap-1 rounded-lg p-0.5" style="background:rgba(255,255,255,.2)">
+                <button id="btnOpen" onclick="setViewMode('open')" class="px-3 py-1 rounded-md text-xs font-bold transition-all bg-white text-orange-700">Open Items</button>
+                <button id="btnAll" onclick="setViewMode('all')" class="px-3 py-1 rounded-md text-xs font-bold transition-all text-orange-100 hover:text-white">All Items</button>
+            </div>
+            <span id="headerBadge" class="badge b-new hidden"></span>
+            <span id="headerTime" class="text-xs text-orange-100"></span>
+        </div>
+    </div>
+    <!-- Nav -->
+    <div class="max-w-7xl mx-auto px-4 pb-3 flex gap-2 overflow-x-auto" style="background:#f97316">
+        <button onclick="go('dash')"    id="navDash"    class="nav-btn nav-active">Dashboard</button>
+        <button onclick="go('tickets')" id="navTickets" class="nav-btn nav-idle">All Tickets</button>
+        <button onclick="go('board')"   id="navBoard"   class="nav-btn nav-idle">Jira Board</button>
+        <button onclick="go('send')"    id="navSend"    class="nav-btn nav-idle">Send to Teams</button>
+        <button onclick="go('history')" id="navHistory" class="nav-btn nav-idle">History</button>
+        <button onclick="go('config')"  id="navConfig"  class="nav-btn nav-idle">Settings</button>
+    </div>
+</header>
+
+<main class="max-w-7xl mx-auto px-4 py-6 pb-20">
+
+<!-- ══════════ DASHBOARD ══════════ -->
+<section id="pDash">
+    <!-- KPIs -->
+    <div class="grid grid-cols-2 md:grid-cols-6 gap-3 mb-6" id="kpiGrid">
+        <div class="kpi"><p class="kpi-val text-gray-800" id="kTotal">-</p><p class="kpi-label">Total</p></div>
+        <div class="kpi"><p class="kpi-val text-green-600" id="kDone">-</p><p class="kpi-label">Done</p></div>
+        <div class="kpi"><p class="kpi-val text-blue-600" id="kPct">-</p><p class="kpi-label">Complete</p></div>
+        <div class="kpi"><p class="kpi-val text-red-600" id="kBlocked">-</p><p class="kpi-label">Blocked</p></div>
+        <div class="kpi"><p class="kpi-val text-orange-500" id="kHighPri">-</p><p class="kpi-label">High Pri Open</p></div>
+        <div class="kpi"><p class="kpi-val" id="kRisk">-</p><p class="kpi-label">Sprint Risk</p></div>
+    </div>
+
+    <!-- Risk Banner -->
+    <div id="riskBanner" class="rounded-xl p-4 mb-6 hidden">
+        <div class="flex items-start gap-3">
+            <span id="riskIcon" class="text-2xl"></span>
+            <div>
+                <p id="riskTitle" class="font-bold text-sm"></p>
+                <p id="riskDetail" class="text-xs mt-1 opacity-80"></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts Row -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+        <div class="card">
+            <div class="card-head"><h3>Status Breakdown</h3></div>
+            <div class="p-4" id="statusChart"></div>
+        </div>
+        <div class="card">
+            <div class="card-head"><h3>Priority Breakdown</h3></div>
+            <div class="p-4" id="priorityChart"></div>
+        </div>
+        <div class="card">
+            <div class="card-head"><h3>Assignee Workload</h3></div>
+            <div class="p-4" id="assigneeChart"></div>
+        </div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="card">
+        <div class="card-head"><h3>Quick Actions</h3></div>
+        <div class="p-4 flex flex-wrap gap-3">
+            <button onclick="load()" class="btn btn-outline">Refresh Tickets</button>
+            <button onclick="postDigest()" class="btn btn-primary" id="qSend">Post Digest to Teams</button>
+            <button onclick="triggerJob()" class="btn btn-purple">Trigger Scheduled Job</button>
+        </div>
+        <div id="qResult" class="px-4 pb-4"></div>
+    </div>
+
+    <!-- Jira Quick Access -->
+    <div class="card mt-4">
+        <div class="card-head">
+            <h3>Jira Quick Access</h3>
+            <a href="#" onclick="go('board');return false" class="text-xs text-blue-600 font-semibold hover:underline">View Full Board</a>
+        </div>
+        <div class="p-4">
+            <div class="grid grid-cols-2 md:grid-cols-5 gap-3" id="dashJiraLinks">
+                <p class="text-sm text-gray-400">Loading...</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ══════════ ALL TICKETS ══════════ -->
+<section id="pTickets" class="hidden">
+    <div class="card mb-4">
+        <div class="p-4 flex flex-col gap-3">
+            <div class="flex flex-col md:flex-row gap-3">
+                <input id="jqlInput" type="text" placeholder="Custom JQL (leave empty for default)" class="search-box flex-1">
+                <button onclick="load()" class="btn btn-primary">Fetch</button>
+            </div>
+            <div class="flex flex-wrap gap-2 items-center">
+                <input id="searchInput" type="text" placeholder="Search tickets..." class="search-box" style="min-width:180px;flex:1" oninput="applyFilters()">
+                <select id="filterStatus" onchange="applyFilters()" class="border border-gray-200 rounded-lg px-3 py-2 text-xs font-semibold text-gray-700 bg-white focus:outline-none focus:border-blue-500" style="min-width:140px">
+                    <option value="">All Statuses</option>
+                </select>
+                <select id="filterPriority" onchange="applyFilters()" class="border border-gray-200 rounded-lg px-3 py-2 text-xs font-semibold text-gray-700 bg-white focus:outline-none focus:border-blue-500" style="min-width:130px">
+                    <option value="">All Priorities</option>
+                </select>
+                <select id="filterAssignee" onchange="applyFilters()" class="border border-gray-200 rounded-lg px-3 py-2 text-xs font-semibold text-gray-700 bg-white focus:outline-none focus:border-blue-500" style="min-width:150px">
+                    <option value="">All Assignees</option>
+                </select>
+                <select id="filterType" onchange="applyFilters()" class="border border-gray-200 rounded-lg px-3 py-2 text-xs font-semibold text-gray-700 bg-white focus:outline-none focus:border-blue-500" style="min-width:120px">
+                    <option value="">All Types</option>
+                </select>
+                <button onclick="clearFilters()" class="btn btn-outline text-xs" style="padding:7px 14px">Clear</button>
+            </div>
+        </div>
+    </div>
+    <div class="card" id="ticketCard">
+        <div class="card-head">
+            <h3>All Issues</h3>
+            <div class="flex items-center gap-2">
+                <span id="filteredCount" class="text-xs text-gray-400 hidden"></span>
+                <span id="ticketCount" class="badge b-prog">0</span>
+            </div>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="tbl" id="ticketTable">
+                <thead><tr>
+                    <th>Type</th><th>Key</th><th>Summary</th><th>Assignee</th>
+                    <th>Priority</th><th>Status</th><th>Updated</th>
+                </tr></thead>
+                <tbody id="ticketBody"></tbody>
+            </table>
+        </div>
+    </div>
+</section>
+
+<!-- ══════════ JIRA BOARD ══════════ -->
+<section id="pBoard" class="hidden">
+    <!-- Quick Links -->
+    <div class="card mb-4">
+        <div class="card-head">
+            <h3>Jira Quick Links</h3>
+            <span class="text-xs text-gray-400" id="boardProject"></span>
+        </div>
+        <div class="p-5">
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-3" id="jiraLinks">
+                <p class="text-sm text-gray-400">Loading Jira links...</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Embedded Board -->
+    <div class="card">
+        <div class="card-head">
+            <h3>Jira Board</h3>
+            <div class="flex items-center gap-2">
+                <button onclick="openJiraBoard()" class="btn btn-primary text-xs" style="padding:6px 14px">Open in Jira</button>
+                <button onclick="refreshBoard()" class="btn btn-outline text-xs" style="padding:6px 14px">Refresh</button>
+            </div>
+        </div>
+        <div class="p-0" id="boardContainer" style="min-height:600px;background:#f1f5f9">
+            <iframe id="jiraBoardFrame" style="width:100%;height:700px;border:none;border-radius:0 0 14px 14px" sandbox="allow-same-origin allow-scripts allow-popups allow-forms"></iframe>
+            <!-- Fallback if iframe is blocked -->
+            <div id="boardFallback" class="hidden p-8 text-center">
+                <div class="inline-flex items-center justify-center w-16 h-16 bg-blue-100 rounded-2xl mb-4">
+                    <svg class="w-8 h-8 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+                </div>
+                <h4 class="text-lg font-bold text-gray-800 mb-2">Jira Board</h4>
+                <p class="text-sm text-gray-500 mb-4">Jira doesn't allow embedding in iframes for security reasons.<br>Use the buttons below to open your board directly.</p>
+                <div class="flex flex-wrap justify-center gap-3" id="boardFallbackLinks"></div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ══════════ SEND TO TEAMS ══════════ -->
+<section id="pSend" class="hidden">
+    <div class="card mb-4">
+        <div class="card-head"><h3>Post Sprint Dashboard to Teams</h3></div>
+        <div class="p-5">
+            <div class="bg-blue-50 border border-blue-200 rounded-xl p-4 mb-5">
+                <p class="text-sm text-blue-800"><strong>What gets posted:</strong> A complete sprint dashboard card with KPIs, sprint risk assessment, status/priority/assignee breakdown tables, full issue list with clickable Jira links, and action buttons.</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- Full Digest -->
+                <div class="border rounded-xl p-5">
+                    <h4 class="font-bold text-gray-800 mb-2">Full Sprint Digest</h4>
+                    <p class="text-xs text-gray-500 mb-4">Fetches latest Jira tickets and posts the complete sprint dashboard to your Teams channel.</p>
+                    <button id="btnDigest" onclick="postDigest()" class="btn btn-primary w-full">Post Full Digest</button>
+                    <div id="digestResult" class="mt-3"></div>
+                </div>
+
+                <!-- Test Card -->
+                <div class="border rounded-xl p-5">
+                    <h4 class="font-bold text-gray-800 mb-2">Test Card</h4>
+                    <p class="text-xs text-gray-500 mb-4">Post a sample card with test data to verify your Teams webhook is working.</p>
+                    <button id="btnTest" onclick="postTest()" class="btn btn-outline w-full">Send Test Card</button>
+                    <div id="testResult" class="mt-3"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Preview -->
+    <div class="card">
+        <div class="card-head"><h3>Card Preview</h3><span class="text-xs text-gray-400">What your team will see</span></div>
+        <div class="p-5" id="preview">
+            <p class="text-sm text-gray-400">Click "Post Full Digest" to generate a preview...</p>
+        </div>
+    </div>
+</section>
+
+<!-- ══════════ HISTORY ══════════ -->
+<section id="pHistory" class="hidden">
+    <div class="card">
+        <div class="card-head"><h3>Job Run History</h3><button onclick="loadHistory()" class="btn btn-outline text-xs">Refresh</button></div>
+        <div class="p-4" id="historyBody">
+            <p class="text-sm text-gray-400">Loading...</p>
+        </div>
+    </div>
+</section>
+
+<!-- ══════════ SETTINGS ══════════ -->
+<section id="pConfig" class="hidden">
+    <div class="card">
+        <div class="card-head"><h3>Configuration</h3></div>
+        <div class="p-5" id="configBody"><p class="text-sm text-gray-400">Loading...</p></div>
+        <div class="px-5 pb-4"><p class="text-xs text-gray-400">Edit <code class="bg-gray-100 px-1 rounded">.env</code> and restart the server to change settings.</p></div>
+    </div>
+</section>
+
+</main>
+
+<script>
+// ═══════════ STATE ═══════════
+window._currentSprint = '{{ current_sprint }}';
+window._currentProject = '{{ current_project }}';
+let D = null; // ticket data
+let selectedProject = window._currentProject; // current project key
+let selectedSprint = window._currentSprint; // current sprint name
+let viewMode = 'open'; // 'open' = hide Verified/Closed, 'all' = show everything
+const DONE = new Set(['Closed','Fixed','Done','Deployed-Staging','Deployed-Integration','Verified','Verified-Staging','Verified-Integration']);
+const HIDE_STATUSES = new Set(['Closed','Verified','Verified-Staging','Verified-Integration']);
+const PAGES = ['Dash','Tickets','Board','Send','History','Config'];
+
+function setViewMode(mode) {
+    viewMode = mode;
+    document.getElementById('btnOpen').className = 'px-3 py-1 rounded-md text-xs font-bold transition-all ' + (mode==='open' ? 'bg-white text-orange-700' : 'text-orange-100 hover:text-white');
+    document.getElementById('btnAll').className = 'px-3 py-1 rounded-md text-xs font-bold transition-all ' + (mode==='all' ? 'bg-white text-orange-700' : 'text-orange-100 hover:text-white');
+    renderAll();
+}
+
+// ═══════════ PROJECT SELECTOR ═══════════
+async function loadProjects() {
+    const d = await api('/api/projects');
+    const sel = document.getElementById('projectSelect');
+    if (!d || !d.success || !d.projects.length) {
+        sel.innerHTML = '<option value="">No projects</option>';
+        return;
+    }
+    sel.innerHTML = d.projects.map(p =>
+        `<option value="${p.key}">${p.key} - ${p.name}</option>`
+    ).join('');
+    // Auto-select configured project
+    const match = d.projects.find(p => p.key === window._currentProject);
+    if (match) sel.value = match.key;
+    else sel.value = d.projects[0].key;
+    selectedProject = sel.value;
+}
+
+async function onProjectChange() {
+    const sel = document.getElementById('projectSelect');
+    selectedProject = sel.value;
+    await loadSprints(selectedProject);
+    load();
+}
+
+// ═══════════ SPRINT SELECTOR ═══════════
+async function loadSprints(projectKey) {
+    const proj = projectKey || selectedProject || '';
+    const url = '/api/sprints' + (proj ? '?project=' + encodeURIComponent(proj) : '');
+    const d = await api(url);
+    const sel = document.getElementById('sprintSelect');
+    if (!d || !d.success || !d.sprints.length) {
+        sel.innerHTML = '<option value="">No sprints found</option>';
+        selectedSprint = '';
+        return;
+    }
+    // Build grouped options: active sprints first, then released
+    const active = d.sprints.filter(s => !s.released);
+    const released = d.sprints.filter(s => s.released).reverse();
+    let html = '';
+    if (active.length) {
+        html += '<optgroup label="Active Sprints">';
+        active.forEach(s => { html += `<option value="${s.name}">${s.name}</option>`; });
+        html += '</optgroup>';
+    }
+    if (released.length) {
+        html += '<optgroup label="Released">';
+        released.forEach(s => { html += `<option value="${s.name}">${s.name}</option>`; });
+        html += '</optgroup>';
+    }
+    sel.innerHTML = html;
+    // Auto-select: prefer CURRENT_SPRINT from config (if same project), then first active sprint
+    const defaultMatch = d.sprints.find(s => s.name === (window._currentSprint || ''));
+    if (defaultMatch && selectedProject === window._currentProject) sel.value = defaultMatch.name;
+    else if (active.length) sel.value = active[0].name;
+    else if (released.length) sel.value = released[0].name;
+    selectedSprint = sel.value;
+}
+
+function onSprintChange() {
+    const sel = document.getElementById('sprintSelect');
+    selectedSprint = sel.value;
+    load();
+}
+
+// ═══════════ NAV ═══════════
+function go(p) {
+    PAGES.forEach(x => {
+        const id = x.charAt(0).toUpperCase()+x.slice(1);
+        document.getElementById('p'+id).classList.toggle('hidden', x.toLowerCase() !== p.toLowerCase());
+        document.getElementById('nav'+id).className = 'nav-btn ' + (x.toLowerCase() === p.toLowerCase() ? 'nav-active' : 'nav-idle');
+    });
+    if (p === 'board') loadJiraBoard();
+    if (p === 'history') loadHistory();
+    if (p === 'config') loadConfig();
+}
+
+// ═══════════ TOAST ═══════════
+function toast(msg, ok=true) {
+    const el = document.createElement('div');
+    el.className = 'toast ' + (ok ? 'toast-ok' : 'toast-err');
+    el.textContent = msg;
+    document.body.appendChild(el);
+    setTimeout(() => { el.classList.add('toast-hide'); setTimeout(() => el.remove(), 400); }, 3000);
+}
+
+// ═══════════ API ═══════════
+async function api(url, opts={}) {
+    try { const r = await fetch(url, opts); return await r.json(); }
+    catch(e) { toast(e.message, false); return null; }
+}
+
+// ═══════════ STATUS HELPERS ═══════════
+function statusBadge(s) {
+    const l = s.toLowerCase().replace(/[\s-]/g,'');
+    if (l.includes('block')) return `<span class="badge b-block">${s}</span>`;
+    if (l.includes('progress') || l.includes('devcomplete')) return `<span class="badge b-prog">${s}</span>`;
+    if (l.includes('closed') || l.includes('fixed') || l.includes('done') || l.includes('deploy') || l.includes('verified')) return `<span class="badge b-done">${s}</span>`;
+    if (l.includes('reject')) return `<span class="badge b-reject">${s}</span>`;
+    return `<span class="badge b-new">${s}</span>`;
+}
+function priClass(p) {
+    const l = p.toLowerCase();
+    if (l==='highest'||l==='high') return 'pri-high';
+    if (l==='medium') return 'pri-medium';
+    return 'pri-low';
+}
+const STATUS_COLORS = {'New':'#94a3b8','In Progress':'#3b82f6','Blocked':'#ef4444','Dev-Complete':'#8b5cf6',
+    'Deployed-Staging':'#6366f1','Deployed-Integration':'#4f46e5','Closed':'#10b981','Fixed':'#059669','Rejected':'#f59e0b'};
+const PRI_COLORS = {'Highest':'#dc2626','High':'#ef4444','Medium':'#f59e0b','Low':'#22c55e','Lowest':'#94a3b8'};
+
+// ═══════════ LOAD TICKETS ═══════════
+async function load() {
+    const jql = document.getElementById('jqlInput')?.value || '';
+    const params = new URLSearchParams();
+    if (jql) params.set('jql', jql);
+    else {
+        if (selectedProject) params.set('project', selectedProject);
+        if (selectedSprint) params.set('sprint', selectedSprint);
+    }
+    const url = '/api/tickets' + (params.toString() ? '?' + params.toString() : '');
+    const d = await api(url);
+    if (!d || !d.success) { toast(d?.error || 'Fetch failed', false); return; }
+    D = d;
+    renderAll();
+    toast('Loaded ' + d.total + ' tickets');
+}
+
+// ═══════════ COMPUTE RISK ═══════════
+function computeRisk(tickets) {
+    const total = tickets.length;
+    const blocked = tickets.filter(t => t.status === 'Blocked').length;
+    const highOpen = tickets.filter(t => (t.priority==='High'||t.priority==='Highest') && !DONE.has(t.status)).length;
+    const newCount = tickets.filter(t => t.status === 'New').length;
+    const doneCount = tickets.filter(t => DONE.has(t.status)).length;
+    const pct = total ? Math.round(doneCount/total*100) : 0;
+    let level = 'LOW';
+    if (blocked >= 3 || highOpen >= 4) level = 'HIGH';
+    else if (blocked >= 1 || highOpen >= 2 || newCount > total*0.4) level = 'MEDIUM';
+    return { total, blocked, highOpen, newCount, doneCount, pct, level };
+}
+
+// ═══════════ RENDER ALL ═══════════
+function renderAll() {
+    if (!D) return;
+    const allTickets = D.tickets || [];
+    const showAll = viewMode === 'all';
+    const tickets = showAll ? allTickets : allTickets.filter(t => !HIDE_STATUSES.has(t.status));
+    const grouped = {};
+    for (const [name, g] of Object.entries(D.grouped || {})) {
+        const filtered = showAll ? g.tickets : g.tickets.filter(t => !HIDE_STATUSES.has(t.status));
+        if (filtered.length) grouped[name] = { ...g, tickets: filtered, ticket_count: filtered.length };
+    }
+    const ss = D.status_summary || {};
+    const ps = {};
+    for (const t of tickets) ps[t.priority] = (ps[t.priority] || 0) + 1;
+    const risk = computeRisk(tickets);
+    const assigneeCount = Object.keys(grouped).length;
+
+    // Header
+    document.getElementById('appTitle').textContent = `${selectedProject || ''} Sprint Dashboard`;
+    document.getElementById('headerSub').textContent = `${selectedProject || 'Project'} / ${selectedSprint || 'Sprint'} | ${risk.total} issues | ${assigneeCount} assignees`;
+    document.getElementById('headerTime').textContent = new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
+    const hb = document.getElementById('headerBadge');
+    hb.classList.remove('hidden','b-new','b-block','b-done');
+    hb.textContent = 'Risk: ' + risk.level;
+    hb.classList.add(risk.level==='HIGH'?'b-block':risk.level==='MEDIUM'?'b-reject':'b-done');
+
+    // KPIs
+    document.getElementById('kTotal').textContent = risk.total;
+    document.getElementById('kDone').textContent = risk.doneCount;
+    document.getElementById('kPct').textContent = risk.pct + '%';
+    document.getElementById('kBlocked').textContent = risk.blocked;
+    document.getElementById('kHighPri').textContent = risk.highOpen;
+    const kR = document.getElementById('kRisk');
+    kR.textContent = risk.level;
+    kR.className = 'kpi-val ' + (risk.level==='HIGH'?'text-red-600':risk.level==='MEDIUM'?'text-yellow-600':'text-green-600');
+
+    // Risk banner
+    const rb = document.getElementById('riskBanner');
+    rb.classList.remove('hidden','risk-high','risk-medium','risk-low');
+    rb.classList.add('risk-'+risk.level.toLowerCase());
+    document.getElementById('riskIcon').textContent = risk.level==='HIGH'?'!!!':risk.level==='MEDIUM'?'!!':'OK';
+    document.getElementById('riskTitle').textContent = 'Sprint Risk: ' + risk.level;
+    const blockedKeys = tickets.filter(t=>t.status==='Blocked').map(t=>t.key).join(', ');
+    document.getElementById('riskDetail').textContent =
+        `${risk.blocked} blocked${blockedKeys?' ('+blockedKeys+')':''} | ${risk.highOpen} high-priority open | ${risk.newCount} not started | ${risk.pct}% complete`;
+
+    // Status chart (always shows all statuses)
+    renderBarChart('statusChart', ss, STATUS_COLORS, allTickets.length);
+    // Priority chart
+    renderBarChart('priorityChart', ps, PRI_COLORS, risk.total);
+    // Assignee chart
+    const ac = {};
+    for (const [name, g] of Object.entries(grouped)) ac[name] = g.ticket_count;
+    renderBarChart('assigneeChart', ac, {}, risk.total);
+
+    // Ticket table (filtered)
+    renderTicketTable(tickets);
+
+    // Preview (filtered)
+    renderPreview(tickets, risk, ss, ps, grouped);
+}
+
+function renderBarChart(id, data, colors, total) {
+    const el = document.getElementById(id);
+    const sorted = Object.entries(data).sort((a,b)=>b[1]-a[1]);
+    const max = Math.max(...sorted.map(x=>x[1]), 1);
+    el.innerHTML = sorted.map(([k,v]) => {
+        const pct = (v/max*100).toFixed(0);
+        const dpct = total ? Math.round(v/total*100) : 0;
+        const color = colors[k] || '#64748b';
+        return `<div class="mb-3" style="display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px">
+            <div>
+                <div class="text-xs font-semibold text-gray-700 mb-1" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${k}</div>
+                <div class="w-full bg-gray-100 rounded-full" style="height:10px"><div class="bar" style="width:${pct}%;background:${color}"></div></div>
+            </div>
+            <span class="text-xs text-gray-500" style="white-space:nowrap;text-align:right;min-width:52px">${v} (${dpct}%)</span>
+        </div>`;
+    }).join('');
+}
+
+// ═══════════ TICKET TABLE ═══════════
+function renderTicketTable(tickets) {
+    document.getElementById('ticketCount').textContent = tickets.length + ' issues';
+
+    // Populate filter dropdowns from ticket data
+    const statuses = [...new Set(tickets.map(t => t.status))].sort();
+    const priorities = [...new Set(tickets.map(t => t.priority))].sort();
+    const assignees = [...new Set(tickets.map(t => t.assignee_name || 'Unassigned'))].sort();
+    const types = [...new Set(tickets.map(t => t.issue_type))].sort();
+
+    populateFilter('filterStatus', 'All Statuses', statuses);
+    populateFilter('filterPriority', 'All Priorities', priorities);
+    populateFilter('filterAssignee', 'All Assignees', assignees);
+    populateFilter('filterType', 'All Types', types);
+
+    const body = document.getElementById('ticketBody');
+    body.innerHTML = tickets.map(t => `<tr data-search="${(t.key+' '+t.summary+' '+t.assignee_name+' '+t.status+' '+t.priority).toLowerCase()}" data-status="${t.status}" data-priority="${t.priority}" data-assignee="${t.assignee_name||'Unassigned'}" data-type="${t.issue_type}">
+        <td><span class="badge b-new">${t.issue_type}</span></td>
+        <td><a href="${t.url}" target="_blank">${t.key}</a></td>
+        <td class="text-gray-700" style="max-width:300px">${t.summary}</td>
+        <td class="text-gray-600 text-xs">${t.assignee_name||'-'}</td>
+        <td class="${priClass(t.priority)}">${t.priority}</td>
+        <td>${statusBadge(t.status)}</td>
+        <td class="text-gray-400 text-xs">${(t.updated||'').substring(0,10)}</td>
+    </tr>`).join('');
+}
+
+function populateFilter(id, defaultLabel, values) {
+    const sel = document.getElementById(id);
+    const current = sel.value;
+    sel.innerHTML = `<option value="">${defaultLabel}</option>` +
+        values.map(v => `<option value="${v}">${v}</option>`).join('');
+    if (current && values.includes(current)) sel.value = current;
+}
+
+function applyFilters() {
+    const q = document.getElementById('searchInput').value.toLowerCase();
+    const fStatus = document.getElementById('filterStatus').value;
+    const fPriority = document.getElementById('filterPriority').value;
+    const fAssignee = document.getElementById('filterAssignee').value;
+    const fType = document.getElementById('filterType').value;
+    const rows = document.querySelectorAll('#ticketBody tr');
+    let visible = 0;
+    rows.forEach(tr => {
+        const matchSearch = !q || tr.dataset.search.includes(q);
+        const matchStatus = !fStatus || tr.dataset.status === fStatus;
+        const matchPri = !fPriority || tr.dataset.priority === fPriority;
+        const matchAssignee = !fAssignee || tr.dataset.assignee === fAssignee;
+        const matchType = !fType || tr.dataset.type === fType;
+        const show = matchSearch && matchStatus && matchPri && matchAssignee && matchType;
+        tr.style.display = show ? '' : 'none';
+        if (show) visible++;
+    });
+    const fc = document.getElementById('filteredCount');
+    const anyFilter = q || fStatus || fPriority || fAssignee || fType;
+    if (anyFilter) {
+        fc.textContent = `Showing ${visible} of ${rows.length}`;
+        fc.classList.remove('hidden');
+    } else {
+        fc.classList.add('hidden');
+    }
+}
+
+function clearFilters() {
+    document.getElementById('searchInput').value = '';
+    document.getElementById('filterStatus').value = '';
+    document.getElementById('filterPriority').value = '';
+    document.getElementById('filterAssignee').value = '';
+    document.getElementById('filterType').value = '';
+    applyFilters();
+}
+
+// ═══════════ PREVIEW ═══════════
+function renderPreview(tickets, risk, ss, ps, grouped) {
+    const el = document.getElementById('preview');
+    const statusRows = Object.entries(ss).sort((a,b)=>b[1]-a[1])
+        .map(([s,c])=>`<tr><td class="py-1 pr-4 text-xs">${s}</td><td class="py-1 text-xs font-bold text-right">${c}</td></tr>`).join('');
+    const priRows = Object.entries(ps).sort((a,b)=>b[1]-a[1])
+        .map(([p,c])=>`<tr><td class="py-1 pr-4 text-xs">${p}</td><td class="py-1 text-xs font-bold text-right">${c}</td></tr>`).join('');
+    const assigneeRows = Object.entries(grouped).sort((a,b)=>b[1].ticket_count-a[1].ticket_count)
+        .map(([n,g])=>`<tr><td class="py-1 pr-4 text-xs">${n}</td><td class="py-1 text-xs font-bold text-right">${g.ticket_count}</td></tr>`).join('');
+    const issueRows = tickets.slice(0,10).map(t =>
+        `<tr><td class="py-1 text-xs">${t.issue_type}</td><td class="py-1 text-xs font-semibold text-blue-700">${t.key}</td><td class="py-1 text-xs text-gray-600" style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${t.summary}</td><td class="py-1 text-xs">${(t.assignee_name||'').split(' ')[0]}</td><td class="py-1 text-xs">${t.priority}</td><td class="py-1 text-xs">${t.status}</td></tr>`
+    ).join('');
+
+    el.innerHTML = `
+    <div class="border rounded-xl overflow-hidden" style="max-width:700px">
+        <div class="bg-gray-100 px-5 py-3">
+            <p class="font-bold text-sm">${selectedProject || 'Project'} Sprint Dashboard</p>
+            <p class="text-xs text-gray-500">${selectedProject || 'Project'} / ${selectedSprint || 'Sprint'} | ${new Date().toLocaleDateString('en-IN')}</p>
+        </div>
+        <div class="px-5 py-3 flex gap-6 border-b">
+            <div class="text-center"><p class="text-xl font-extrabold">${risk.total}</p><p class="text-xs text-gray-500">Total</p></div>
+            <div class="text-center"><p class="text-xl font-extrabold text-green-600">${risk.doneCount}</p><p class="text-xs text-gray-500">Done</p></div>
+            <div class="text-center"><p class="text-xl font-extrabold text-blue-600">${risk.pct}%</p><p class="text-xs text-gray-500">Complete</p></div>
+            <div class="text-center"><p class="text-xl font-extrabold text-red-600">${risk.blocked}</p><p class="text-xs text-gray-500">Blocked</p></div>
+            <div class="text-center"><p class="text-xl font-extrabold">${risk.level}</p><p class="text-xs text-gray-500">Risk</p></div>
+        </div>
+        <div class="px-5 py-3 grid grid-cols-3 gap-4 border-b">
+            <div><p class="text-xs font-bold text-gray-600 mb-1">STATUS</p><table>${statusRows}</table></div>
+            <div><p class="text-xs font-bold text-gray-600 mb-1">PRIORITY</p><table>${priRows}</table></div>
+            <div><p class="text-xs font-bold text-gray-600 mb-1">ASSIGNEE</p><table>${assigneeRows}</table></div>
+        </div>
+        <div class="px-5 py-3">
+            <p class="text-xs font-bold text-gray-600 mb-2">ISSUES (top 10)</p>
+            <table class="w-full"><thead><tr class="text-xs text-gray-400"><th class="text-left py-1">Type</th><th class="text-left py-1">Key</th><th class="text-left py-1">Summary</th><th class="text-left py-1">Owner</th><th class="text-left py-1">Pri</th><th class="text-left py-1">Status</th></tr></thead>
+            <tbody>${issueRows}</tbody></table>
+            ${tickets.length > 10 ? `<p class="text-xs text-gray-400 mt-2">...and ${tickets.length-10} more</p>` : ''}
+        </div>
+        <div class="bg-gray-50 px-5 py-2 text-center text-xs text-gray-400">Open Jira Board | View Blocked</div>
+    </div>`;
+}
+
+// ═══════════ SEND DIGEST ═══════════
+async function postDigest() {
+    const btn = document.getElementById('btnDigest') || document.getElementById('qSend');
+    const origText = btn.textContent;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> Posting...';
+    const d = await api('/api/send-digest',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sprint: selectedSprint, project: selectedProject})});
+    btn.disabled = false;
+    btn.textContent = origText;
+    const div = document.getElementById('digestResult') || document.getElementById('qResult');
+    if (d && d.success) {
+        const r = (d.sent||[])[0];
+        if (r && r.success) {
+            div.innerHTML = `<div class="bg-green-50 border border-green-200 rounded-lg p-3 text-sm mt-2">
+                <p class="font-bold text-green-800">Sprint dashboard posted to Teams!</p>
+                <p class="text-green-700 text-xs mt-1">${d.total_tickets} tickets | ${d.total_assignees} assignees | Sprint risk + full issue list sent</p>
+            </div>`;
+            toast('Digest posted to Teams!');
+        } else {
+            div.innerHTML = `<div class="bg-red-50 border border-red-200 rounded-lg p-3 text-sm text-red-700 mt-2">${r?.error||'Failed'}</div>`;
+            toast('Post failed', false);
+        }
+    } else {
+        div.innerHTML = `<div class="bg-red-50 border border-red-200 rounded-lg p-3 text-sm text-red-700 mt-2">${d?.error||'Failed'}</div>`;
+        toast(d?.error||'Failed', false);
+    }
+}
+
+async function postTest() {
+    const btn = document.getElementById('btnTest');
+    btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Sending...';
+    const d = await api('/api/send-test-teams',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sprint: selectedSprint, project: selectedProject})});
+    btn.disabled = false; btn.textContent = 'Send Test Card';
+    const div = document.getElementById('testResult');
+    if (d && d.success) {
+        div.innerHTML = `<p class="text-green-600 text-xs mt-2 font-semibold">Test card posted!</p>`;
+        toast('Test card sent!');
+    } else {
+        div.innerHTML = `<p class="text-red-600 text-xs mt-2">${d?.error||'Failed'}</p>`;
+        toast(d?.error||'Failed', false);
+    }
+}
+
+async function triggerJob() {
+    if (!confirm('Run the scheduled digest job now?')) return;
+    toast('Running job...');
+    const d = await api('/api/trigger-now',{method:'POST'});
+    if (d && d.success) { toast('Job completed!'); load(); }
+    else toast('Job failed', false);
+}
+
+// ═══════════ HISTORY ═══════════
+async function loadHistory() {
+    const d = await api('/api/history');
+    const el = document.getElementById('historyBody');
+    if (!d || !d.history || !d.history.length) { el.innerHTML = '<p class="text-sm text-gray-400">No runs yet.</p>'; return; }
+    el.innerHTML = d.history.map(r => {
+        const sc = r.status==='completed'?'b-done':r.status==='error'?'b-block':'b-reject';
+        return `<div class="border rounded-lg p-4 mb-3">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span class="badge ${sc}">${r.status}</span>
+                    <span class="text-xs text-gray-500">${r.started_at||''}</span>
+                </div>
+                <span class="text-xs text-gray-400">${r.total_tickets?r.total_tickets+' tickets':''}</span>
+            </div>
+            ${r.error?`<p class="text-red-600 text-xs mt-2">${r.error}</p>`:''}
+        </div>`;
+    }).join('');
+}
+
+// ═══════════ CONFIG ═══════════
+async function loadConfig() {
+    const d = await api('/api/config');
+    if (!d) return;
+    document.getElementById('configBody').innerHTML = `
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="border rounded-xl p-4">
+                <h4 class="font-bold text-sm text-gray-700 mb-3">Jira</h4>
+                <span class="badge ${d.jira_configured?'b-done':'b-block'}">${d.jira_configured?'Connected':'Not Configured'}</span>
+                <p class="text-xs text-gray-500 mt-3">Server: <strong>${d.jira_server}</strong></p>
+                <p class="text-xs text-gray-500">Project: <strong>${d.jira_project||'-'}</strong></p>
+                <p class="text-xs text-gray-400 mt-2 break-all">JQL: ${d.jql}</p>
+            </div>
+            <div class="border rounded-xl p-4">
+                <h4 class="font-bold text-sm text-gray-700 mb-3">Microsoft Teams</h4>
+                <span class="badge ${d.teams_configured?'b-done':'b-block'}">${d.teams_configured?'Webhook Active':'Not Configured'}</span>
+                <p class="text-xs text-gray-500 mt-3">Delivery via Power Automate workflow</p>
+            </div>
+            <div class="border rounded-xl p-4">
+                <h4 class="font-bold text-sm text-gray-700 mb-3">Scheduler</h4>
+                <span class="badge b-prog">Active</span>
+                <p class="text-xs text-gray-500 mt-3">Daily at <strong>${d.eod_time}</strong></p>
+                <p class="text-xs text-gray-500">Timezone: <strong>${d.timezone}</strong></p>
+            </div>
+        </div>`;
+}
+
+// ═══════════ JIRA DASH LINKS ═══════════
+async function loadDashJiraLinks() {
+    const params = selectedProject ? '?project=' + encodeURIComponent(selectedProject) : '';
+    const d = await api('/api/jira-board' + params);
+    if (!d) return;
+    jiraBoardData = d;
+    const links = [
+        { label: 'Project Board', url: d.board_url, bg: 'bg-blue-50', border: 'border-blue-200', text: 'text-blue-700', icon: 'M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zm0 8a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zm12 0a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z' },
+        { label: 'Sprint Issues', url: d.sprint_url, bg: 'bg-indigo-50', border: 'border-indigo-200', text: 'text-indigo-700', icon: 'M13 10V3L4 14h7v7l9-11h-7z' },
+        { label: 'Backlog', url: d.backlog_url, bg: 'bg-yellow-50', border: 'border-yellow-200', text: 'text-yellow-700', icon: 'M4 6h16M4 10h16M4 14h16M4 18h16' },
+        { label: 'Browse Project', url: d.project_url, bg: 'bg-gray-50', border: 'border-gray-200', text: 'text-gray-700', icon: 'M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z' },
+        { label: 'Create Issue', url: d.create_url, bg: 'bg-green-50', border: 'border-green-200', text: 'text-green-700', icon: 'M12 4v16m8-8H4' },
+    ];
+    document.getElementById('dashJiraLinks').innerHTML = links.map(l => `
+        <a href="${l.url}" target="_blank" class="${l.bg} ${l.border} border rounded-lg p-3 flex items-center gap-2 group hover:shadow-sm transition-shadow cursor-pointer" style="text-decoration:none">
+            <svg class="w-4 h-4 ${l.text} flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="${l.icon}"/></svg>
+            <span class="text-xs font-bold ${l.text} group-hover:underline">${l.label}</span>
+        </a>
+    `).join('');
+}
+
+// ═══════════ JIRA BOARD ═══════════
+let jiraBoardData = null;
+
+async function loadJiraBoard() {
+    // Always reload when project changes
+    const params = selectedProject ? '?project=' + encodeURIComponent(selectedProject) : '';
+    const d = await api('/api/jira-board' + params);
+    if (!d) return;
+    jiraBoardData = d;
+    renderJiraBoard();
+}
+
+function renderJiraBoard() {
+    const d = jiraBoardData;
+    if (!d) return;
+    document.getElementById('boardProject').textContent = d.project;
+
+    const links = [
+        { label: 'Project Board', url: d.board_url, icon: 'M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zm0 8a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zm12 0a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z', color: 'bg-blue-600' },
+        { label: 'Sprint Issues', url: d.sprint_url, icon: 'M13 10V3L4 14h7v7l9-11h-7z', color: 'bg-indigo-600' },
+        { label: 'Backlog', url: d.backlog_url, icon: 'M4 6h16M4 10h16M4 14h16M4 18h16', color: 'bg-yellow-600' },
+        { label: 'Browse Project', url: d.project_url, icon: 'M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z', color: 'bg-gray-700' },
+    ];
+
+    document.getElementById('jiraLinks').innerHTML = links.map(l => `
+        <a href="${l.url}" target="_blank" class="border rounded-xl p-4 hover:shadow-md transition-shadow flex items-center gap-3 group cursor-pointer no-underline" style="text-decoration:none">
+            <div class="w-10 h-10 ${l.color} rounded-lg flex items-center justify-center flex-shrink-0">
+                <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="${l.icon}"/></svg>
+            </div>
+            <div>
+                <p class="text-sm font-bold text-gray-800 group-hover:text-blue-700">${l.label}</p>
+                <p class="text-xs text-gray-400">${d.project}</p>
+            </div>
+        </a>
+    `).join('');
+
+    // Try iframe, but show fallback if blocked
+    const iframe = document.getElementById('jiraBoardFrame');
+    const fallback = document.getElementById('boardFallback');
+    iframe.src = d.board_url;
+    // Detect if iframe is blocked (Jira uses X-Frame-Options: DENY)
+    setTimeout(() => {
+        try {
+            // If we can't access contentWindow or it's blank, show fallback
+            const doc = iframe.contentDocument || iframe.contentWindow.document;
+            if (!doc || !doc.body || doc.body.innerHTML === '') throw new Error('blocked');
+        } catch(e) {
+            iframe.style.display = 'none';
+            fallback.classList.remove('hidden');
+            document.getElementById('boardFallbackLinks').innerHTML = links.map(l =>
+                `<a href="${l.url}" target="_blank" class="btn btn-primary" style="text-decoration:none">${l.label}</a>`
+            ).join('');
+        }
+    }, 3000);
+}
+
+function openJiraBoard() {
+    if (jiraBoardData) window.open(jiraBoardData.board_url, '_blank');
+}
+
+function refreshBoard() {
+    const iframe = document.getElementById('jiraBoardFrame');
+    if (iframe.src) iframe.src = iframe.src;
+}
+
+// ═══════════ INIT ═══════════
+document.addEventListener('DOMContentLoaded', async () => { await loadProjects(); await loadSprints(selectedProject); load(); loadConfig(); loadDashJiraLinks(); });
+</script>
+</body>
+</html>
